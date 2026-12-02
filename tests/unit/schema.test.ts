@@ -48,8 +48,48 @@ describe("initial schema", () => {
     );
     const names = rows.map((r) => r.column_name);
     expect(names).toEqual(
-      expect.arrayContaining(["id", "game_date", "status", "status_reason", "created_at"])
+      expect.arrayContaining([
+        "id",
+        "game_date",
+        "status",
+        "status_reason",
+        "created_at",
+        "reminder_claimed_at",
+        "reminder_sent_at",
+      ])
     );
+  });
+
+  it("has server-only reminder marker RPCs", async () => {
+    const rows = await query<{
+      proname: string;
+      args: string;
+      prosecdef: boolean;
+      anon_exec: boolean;
+      auth_exec: boolean;
+      svc_exec: boolean;
+    }>(
+      `SELECT p.proname,
+              pg_get_function_identity_arguments(p.oid) AS args,
+              p.prosecdef,
+              has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_exec,
+              has_function_privilege('authenticated', p.oid, 'EXECUTE') AS auth_exec,
+              has_function_privilege('service_role', p.oid, 'EXECUTE') AS svc_exec
+         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname LIKE '%game_reminder%'
+         ORDER BY p.proname`
+    );
+    expect(rows.map((r) => [r.proname, r.args])).toEqual([
+      ["claim_game_reminder", "p_game_id uuid, p_reclaim_after interval"],
+      ["mark_game_reminder_sent", "p_game_id uuid"],
+      ["release_game_reminder", "p_game_id uuid"],
+    ]);
+    for (const r of rows) {
+      expect(r.prosecdef).toBe(false);
+      expect(r.anon_exec).toBe(false);
+      expect(r.auth_exec).toBe(false);
+      expect(r.svc_exec).toBe(true);
+    }
   });
 
   it("has rsvps table with UNIQUE(game_id, player_id)", async () => {

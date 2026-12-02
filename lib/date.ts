@@ -34,6 +34,16 @@ export function getLocalHour(now: Date = new Date(), zone: string = APP_TIMEZONE
   return DateTime.fromJSDate(now, { zone }).hour;
 }
 
+// Epoch millis for `hour`:00 local time on the calendar date `dateStr`.
+export function localHourOn(dateStr: string, hour: number, zone: string = APP_TIMEZONE): number {
+  return DateTime.fromFormat(dateStr, "yyyy-MM-dd", { zone }).set({ hour }).toMillis();
+}
+
+// Wall-clock time of an epoch-millis instant, e.g. "4:00 PM EST".
+export function formatLocalTime(ms: number, zone: string = APP_TIMEZONE): string {
+  return DateTime.fromMillis(ms, { zone }).toFormat("h:mm a ZZZZ");
+}
+
 export function isValidGameDate(dateStr: string, zone: string = APP_TIMEZONE): boolean {
   if (typeof dateStr !== "string") return false;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;

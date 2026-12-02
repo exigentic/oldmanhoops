@@ -1,7 +1,25 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
-    { "path": "/api/cron/housekeeping", "schedule": "0 7 * * *" },
-    { "path": "/api/cron/remind", "schedule": "0 12,13 * * *" }
-  ]
+  "functions": {
+    "app/api/cron/housekeeping/route.ts": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "app/api/cron/remind/route.ts": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "housekeeping": {
+      "schedule": "0 3 * * *",
+      "timezone": "America/New_York",
+      "function": "api/cron/housekeeping"
+    },
+    "remind": {
+      "schedule": "0 8 * * *",
+      "timezone": "America/New_York",
+      "function": "api/cron/remind"
+    }
+  }
 }

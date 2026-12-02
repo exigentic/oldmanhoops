@@ -43,8 +43,29 @@ All env reads funnel through this module, which throws at module init if a requi
 ### RSVP-from-email (`lib/hmac.ts` + `app/api/auth/email/…`)
 Reminder emails carry HMAC-SHA256 signed tokens (`player_id:game_id:status:expires_at`) so a user can RSVP without an active session. `verifyToken` is timing-safe and enforces expiry. Secret lives in `HMAC_SECRET`.
 
-### Cron (`vercel.json` → `/api/cron/*`)
-Two scheduled routes: `housekeeping` (07:00 UTC = 2am EST / 3am EDT) and `remind` (fires at both 12:00 and 13:00 UTC, but the handler exits early unless the local hour matches `REMINDER_LOCAL_HOUR` — stable 8am ET year-round). Both gated by `lib/cron-auth.ts` using the `CRON_SECRET` Bearer token. Failures call `notifyAdmin()` to email `ADMIN_EMAIL`.
+### Scheduled jobs (Vercel Schedules: `vercel.json` `schedules` → `lib/jobs/*`)
+Two static schedules, both in `America/New_York` (DST-aware): `housekeeping` at 03:00 and `remind` at 08:00. On the Hobby plan, jitter is fixed at 15 min, so a run lands up to 15 min late. Both are **private function targets**: `app/api/cron/*/route.ts` export only `POST = handleSchedule(...)` from `@vercel/schedules`, carry the `schedule/v1beta` trigger in `vercel.json` `functions`, and have no public route and no auth secret. The routes are thin; the logic lives in `lib/jobs/housekeeping.ts` and `lib/jobs/remind.ts`, and is tested there. Failures call `notifyAdmin()` to email `ADMIN_EMAIL`. Function targets are **not retried**.
+
+Schedules deliver **at least once**, so both jobs are idempotent:
+- Housekeeping creates today's game via `ensureTodaysGame` (an upsert that ignores duplicates).
+- The remind job skips at or after `REMIND_CUTOFF_LOCAL_HOUR` (10:00; games are at noon).
+- It also creates today's game on game days if housekeeping hasn't run.
+- It gates the send on an atomic DB claim: the `claim_game_reminder` RPC sets `games.reminder_claimed_at`, which is reclaimable after 5 min. After a send, it sets `reminder_sent_at`.
+- It sends with a Resend idempotency key `remind-<gameId>` over a deterministic payload: recipients are sorted by id, and token expiry is anchored to 08:00 local.
+- `classifySendResult` decides what each Resend error means. Only definite 4xx failures release the claim.
+
+Manual runs need the Vercel CLI: `vercel schedules invoke <name>`. Execution history: `vercel schedules executions list <name> --since 1d`.
+
+**Re-send today's reminder (before 10:00 ET):**
+1. Check the logs or execution history. If the logs show `send-ok` or `idempotency-conflict`, the emails went out. Stop.
+2. If the claim is stuck and nothing was sent, run this in the Supabase SQL editor: `update games set reminder_claimed_at = null where game_date = '<YYYY-MM-DD>' and reminder_sent_at is null;`
+3. Run `vercel schedules invoke remind`. Resend dedupes the same game's batch for 24h.
+
+**Rollback to legacy crons:**
+1. Run `vercel schedules disable remind` and `vercel schedules disable housekeeping`. Verify both with `vercel schedules list`.
+2. `git revert` the migration commit and deploy. Don't use Instant Rollback.
+3. Confirm the dashboard lists the legacy Cron Jobs again.
+4. Don't roll back between 08:00 and 13:00 ET on a game day after a reminder was sent. The legacy cron ignores the markers and would re-send.
 
 ### Signup gate
 `SIGNUP_CODE_REQUIRED=true` makes `/join` demand `SIGNUP_CODE`. When unset/false, signups are open and `SIGNUP_CODE` is not required — `lib/env.ts` enforces this conditional requirement. UI and validation both honor the flag.

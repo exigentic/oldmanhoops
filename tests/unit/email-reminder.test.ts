@@ -26,6 +26,13 @@ describe("buildReminderEmail", () => {
     now: NOW,
   };
 
+  it("states the link expiry as a local wall-clock time", () => {
+    // 2026-06-15 08:00 EDT anchor -> tokens expire 16:00 EDT.
+    const anchor = Date.parse("2026-06-15T12:00:00Z");
+    const email = buildReminderEmail({ ...baseInput, now: anchor });
+    expect(email.html).toContain("Links expire at 4:00 PM EDT.");
+  });
+
   it("returns a subject mentioning today's date", () => {
     const email = buildReminderEmail(baseInput);
     expect(email.subject).toMatch(/old ?man ?hoops/i);

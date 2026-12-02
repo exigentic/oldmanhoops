@@ -49,6 +49,9 @@ Two scheduled routes: `housekeeping` (07:00 UTC = 2am EST / 3am EDT) and `remind
 ### Signup gate
 `SIGNUP_CODE_REQUIRED=true` makes `/join` demand `SIGNUP_CODE`. When unset/false, signups are open and `SIGNUP_CODE` is not required — `lib/env.ts` enforces this conditional requirement. UI and validation both honor the flag.
 
+### Bot protection (Turnstile)
+`/join` renders a Cloudflare Turnstile widget (`app/_components/TurnstileWidget.tsx`) and `/api/auth/signup` verifies the token server-side via `lib/turnstile.ts` before anything else. Supabase's own captcha setting does not cover this path: signup uses `auth.admin.inviteUserByEmail`, and admin API calls skip GoTrue's captcha. Local dev, tests and Vercel Preview use Cloudflare's test keys (see `.env.example`); `lib/env.ts` refuses a test secret when `VERCEL_ENV=production`. With test secrets the action/hostname checks are skipped because Cloudflare omits `action` and reports `example.com`. The site key reaches the client as a prop from `app/join/page.tsx` — client components must never import `lib/env`. Real keys only accept tokens issued on the hostnames in `TURNSTILE_HOSTNAMES` (`lib/turnstile.ts`), so `*.vercel.app` URLs fail with real keys — Preview must use test keys. `E2E_STUB_TURNSTILE=1` stubs only the client widget script in e2e; server-side siteverify still calls Cloudflare.
+
 ### OG images
 `/og/[date]` renders a dynamic count card for the day's game — used by `app/page.tsx`'s `generateMetadata` for social cards.
 

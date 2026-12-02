@@ -1,58 +1,21 @@
-import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { getToday, isGameDay } from "@/lib/date";
-import { notifyAdmin } from "@/lib/email/send";
-import { requireCronAuth } from "@/lib/cron-auth";
+import { handleSchedule } from "@vercel/schedules";
+import { runHousekeeping } from "@/lib/jobs/housekeeping";
 
-export async function GET(request: Request): Promise<Response> {
-  const unauthorized = requireCronAuth(request);
-  if (unauthorized) return unauthorized;
-
-  try {
-    const admin = createAdminClient();
-    const today = getToday();
-
-    // Mark past scheduled games as completed.
-    const { data: completed, error: completeErr } = await admin
-      .from("games")
-      .update({ status: "completed" })
-      .lt("game_date", today)
-      .eq("status", "scheduled")
-      .select("id");
-    if (completeErr) throw new Error(`completeErr: ${completeErr.message}`);
-
-    let gameCreated = false;
-    const todayIsGameDay = isGameDay(today);
-    if (todayIsGameDay) {
-      const { data: existing, error: existErr } = await admin
-        .from("games")
-        .select("id")
-        .eq("game_date", today)
-        .maybeSingle();
-      if (existErr) throw new Error(`existErr: ${existErr.message}`);
-      if (!existing) {
-        const { error: insertErr } = await admin
-          .from("games")
-          .insert({ game_date: today, status: "scheduled" });
-        if (insertErr) throw new Error(`insertErr: ${insertErr.message}`);
-        gameCreated = true;
-      }
-    }
-
-    return NextResponse.json({
-      ok: true,
-      today,
-      todayIsGameDay,
-      gamesCompleted: completed?.length ?? 0,
-      gameCreated,
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    const stack = err instanceof Error ? err.stack ?? "" : "";
-    await notifyAdmin(
-      "Housekeeping cron failed",
-      `Error: ${message}\n\nStack:\n${stack}`
-    );
-    throw err;
-  }
-}
+// Private Vercel Schedules function target (see vercel.json `schedules`).
+// There is no public route to this handler, so it carries no auth check;
+// `handleSchedule` rejects requests that aren't schedule dispatches.
+export const POST = handleSchedule(async (metadata) => {
+  console.log(
+    JSON.stringify({
+      job: "housekeeping",
+      event: "start",
+      executionId: metadata.executionId,
+      scheduledAt: metadata.scheduledAt.toISOString(),
+      source: metadata.source,
+    })
+  );
+  const result = await runHousekeeping();
+  console.log(
+    JSON.stringify({ job: "housekeeping", event: "done", executionId: metadata.executionId, result })
+  );
+});

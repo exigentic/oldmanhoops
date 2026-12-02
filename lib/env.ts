@@ -36,7 +36,6 @@ export const env = {
   SIGNUP_CODE_REQUIRED: signupCodeRequired,
   SIGNUP_CODE: signupCode(),
   HMAC_SECRET: require_("HMAC_SECRET", process.env.HMAC_SECRET),
-  CRON_SECRET: require_("CRON_SECRET", process.env.CRON_SECRET),
   APP_TIMEZONE: require_("APP_TIMEZONE", process.env.APP_TIMEZONE),
   ADMIN_EMAIL: require_("ADMIN_EMAIL", process.env.ADMIN_EMAIL),
   RESEND_API_KEY: require_("RESEND_API_KEY", process.env.RESEND_API_KEY),

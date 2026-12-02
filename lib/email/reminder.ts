@@ -1,4 +1,5 @@
 import { signToken, type RsvpStatus } from "@/lib/hmac";
+import { formatLocalTime } from "@/lib/date";
 
 const EIGHT_HOURS_MS = 8 * 60 * 60 * 1000;
 const STATUSES: RsvpStatus[] = ["in", "out", "maybe"];
@@ -109,7 +110,7 @@ export function buildReminderEmail(input: ReminderInput): Email {
         </a>
       </p>
       <p style="margin:24px 0 0;font-size:12px;color:#888;">
-        Links expire in 8 hours. Manage preferences at ${safeBase}/settings.
+        Links expire at ${escapeHtml(formatLocalTime(expires))}. Manage preferences at ${safeBase}/settings.
       </p>
     </div>
   </body>

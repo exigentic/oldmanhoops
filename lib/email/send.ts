@@ -28,18 +28,39 @@ export async function sendEmail(
   }
 }
 
+export interface SendBatchError {
+  name: string;
+  message: string;
+  /** null when the request never got an HTTP response (e.g. it threw). */
+  statusCode: number | null;
+}
+
 export async function sendEmailBatch(
-  emails: Array<{ to: string; subject: string; html: string }>
-): Promise<{ count?: number; error?: string }> {
+  emails: Array<{ to: string; subject: string; html: string }>,
+  options: { idempotencyKey?: string } = {}
+): Promise<{ count?: number; error?: SendBatchError }> {
   if (emails.length === 0) return { count: 0 };
   try {
     const resend = getClient();
     const payload = emails.map((e) => ({ from: env.EMAIL_FROM, ...e }));
-    const { error } = await resend.batch.send(payload);
-    if (error) return { error: error.message };
+    const { error } = options.idempotencyKey
+      ? await resend.batch.send(payload, { idempotencyKey: options.idempotencyKey })
+      : await resend.batch.send(payload);
+    if (error) {
+      return {
+        // Resend parses the error body as-is, so statusCode can be absent at runtime.
+        error: { name: error.name, message: error.message, statusCode: error.statusCode ?? null },
+      };
+    }
     return { count: emails.length };
   } catch (err) {
-    return { error: err instanceof Error ? err.message : String(err) };
+    return {
+      error: {
+        name: "exception",
+        message: err instanceof Error ? err.message : String(err),
+        statusCode: null,
+      },
+    };
   }
 }
 

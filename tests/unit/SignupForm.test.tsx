@@ -22,6 +22,14 @@ describe("SignupForm", () => {
       expect(screen.getByLabelText(/access code/i)).toBeInTheDocument();
     });
 
+    it("turns off auto-capitalize, autocorrect and spellcheck on the access code", () => {
+      render(<SignupForm initialCode="" signupCodeRequired={true} />);
+      const input = screen.getByLabelText(/access code/i);
+      expect(input).toHaveAttribute("autocapitalize", "none");
+      expect(input).toHaveAttribute("autocorrect", "off");
+      expect(input).toHaveAttribute("spellcheck", "false");
+    });
+
     it("pre-fills the access code from props", () => {
       render(<SignupForm initialCode="prefilled-code" signupCodeRequired={true} />);
       expect(screen.getByLabelText(/access code/i)).toHaveValue("prefilled-code");

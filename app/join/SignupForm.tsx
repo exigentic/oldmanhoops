@@ -107,6 +107,9 @@ export function SignupForm({ initialCode, signupCodeRequired }: SignupFormProps)
             value={code}
             onChange={(e) => setCode(e.target.value)}
             required
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             aria-invalid={!!error}
             aria-describedby={error ? "signup-error" : undefined}
             className="rounded-md bg-stone-100 border border-stone-500 px-3 py-2 text-neutral-900"

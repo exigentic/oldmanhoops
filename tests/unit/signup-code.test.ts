@@ -30,4 +30,13 @@ describe("validateSignupCode", () => {
     expect(() => validateSignupCode("abcde", "abcd\u00e9")).not.toThrow();
     expect(validateSignupCode("abcde", "abcd\u00e9")).toBe(false);
   });
+
+  it("matches composed and decomposed forms of the same character", () => {
+    expect(validateSignupCode("caf\u00e9", "cafe\u0301")).toBe(true);
+  });
+
+  it("folds case for non-ASCII letters", () => {
+    expect(validateSignupCode("stra\u00dfe", "STRASSE")).toBe(true);
+    expect(validateSignupCode("\u039f\u0394\u039f\u03a3", "\u03bf\u03b4\u03bf\u03c2")).toBe(true);
+  });
 });

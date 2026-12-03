@@ -1,7 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 
+// NFKC unifies composed and decomposed forms. Upper- then lower-casing
+// approximates Unicode case folding: "ß" becomes "ss", and Greek final
+// sigma matches regular sigma.
 function normalize(code: string): Buffer {
-  return Buffer.from(code.trim().toLowerCase(), "utf8");
+  const folded = code.trim().normalize("NFKC").toUpperCase().toLowerCase();
+  return Buffer.from(folded, "utf8");
 }
 
 // Case-insensitive and whitespace-tolerant: codes are shared verbally and

@@ -1,3 +1,5 @@
+const TEST_SECRET = "1x0000000000000000000000000000000AA";
+
 describe("env", () => {
   const originalEnv = process.env;
 
@@ -9,7 +11,9 @@ describe("env", () => {
     process.env.APP_TIMEZONE = "America/New_York";
     process.env.ADMIN_EMAIL = "admin@example.com";
     process.env.RESEND_API_KEY = "re_xxx";
-    process.env.EMAIL_FROM = "OldManHoops <onboarding@resend.dev>";
+    process.env.EMAIL_FROM = "Old Man Hoops <onboarding@resend.dev>";
+    process.env.TURNSTILE_SITE_KEY = "1x00000000000000000000BB";
+    process.env.TURNSTILE_SECRET_KEY = TEST_SECRET;
   }
 
   beforeEach(() => {
@@ -17,6 +21,7 @@ describe("env", () => {
     process.env = { ...originalEnv };
     delete process.env.SIGNUP_CODE;
     delete process.env.SIGNUP_CODE_REQUIRED;
+    delete process.env.VERCEL_ENV;
   });
 
   afterAll(() => {
@@ -31,7 +36,7 @@ describe("env", () => {
     expect(env.NEXT_PUBLIC_SUPABASE_URL).toBe("http://127.0.0.1:55321");
     expect(env.SIGNUP_CODE).toBe("test-code-123");
     expect(env.SIGNUP_CODE_REQUIRED).toBe(true);
-    expect(env.EMAIL_FROM).toBe("OldManHoops <onboarding@resend.dev>");
+    expect(env.EMAIL_FROM).toBe("Old Man Hoops <onboarding@resend.dev>");
   });
 
   it("throws when a required env var is missing", () => {
@@ -58,5 +63,54 @@ describe("env", () => {
     setBaseRequired();
     process.env.SIGNUP_CODE_REQUIRED = "true";
     expect(() => require("@/lib/env")).toThrow(/SIGNUP_CODE/);
+  });
+
+  it("exposes Turnstile keys", () => {
+    setBaseRequired();
+    const { env } = require("@/lib/env");
+    expect(env.TURNSTILE_SITE_KEY).toBe("1x00000000000000000000BB");
+    expect(env.TURNSTILE_SECRET_KEY).toBe(TEST_SECRET);
+  });
+
+  it("throws when TURNSTILE_SECRET_KEY is missing", () => {
+    setBaseRequired();
+    delete process.env.TURNSTILE_SECRET_KEY;
+    expect(() => require("@/lib/env")).toThrow(
+      "Missing required env var: TURNSTILE_SECRET_KEY"
+    );
+  });
+
+  it("throws when TURNSTILE_SITE_KEY is missing", () => {
+    setBaseRequired();
+    delete process.env.TURNSTILE_SITE_KEY;
+    expect(() => require("@/lib/env")).toThrow(/TURNSTILE_SITE_KEY/);
+  });
+
+  it("refuses a Cloudflare test secret in Vercel production", () => {
+    setBaseRequired();
+    process.env.VERCEL_ENV = "production";
+    process.env.TURNSTILE_SITE_KEY = "0x4AAAAAAAreal-site-key";
+    expect(() => require("@/lib/env")).toThrow(/TURNSTILE_SECRET_KEY.*test/i);
+  });
+
+  it("allows a Cloudflare test secret in Vercel preview", () => {
+    setBaseRequired();
+    process.env.VERCEL_ENV = "preview";
+    expect(() => require("@/lib/env")).not.toThrow();
+  });
+
+  it("refuses a Cloudflare test site key in Vercel production", () => {
+    setBaseRequired();
+    process.env.VERCEL_ENV = "production";
+    process.env.TURNSTILE_SECRET_KEY = "0x4AAAAAAAreal-looking-secret";
+    expect(() => require("@/lib/env")).toThrow(/TURNSTILE_SITE_KEY.*test/i);
+  });
+
+  it("allows real keys in Vercel production", () => {
+    setBaseRequired();
+    process.env.VERCEL_ENV = "production";
+    process.env.TURNSTILE_SITE_KEY = "0x4AAAAAAAreal-site-key";
+    process.env.TURNSTILE_SECRET_KEY = "0x4AAAAAAAreal-looking-secret";
+    expect(() => require("@/lib/env")).not.toThrow();
   });
 });

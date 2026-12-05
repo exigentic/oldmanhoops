@@ -1,12 +1,51 @@
 /** @jest-environment node */
+import { createClient } from "@supabase/supabase-js";
 
-function makeRequest(body: unknown) {
+// The route is loaded through jest.isolateModules, which re-runs mock factories
+// in a fresh registry. A forwarding factory keeps every copy pointed at this
+// one jest.fn so tests can control it.
+const mockVerifyTurnstile = jest.fn();
+jest.mock("@/lib/turnstile", () => {
+  const real = jest.requireActual<typeof import("@/lib/turnstile")>("@/lib/turnstile");
+  return {
+    ...real,
+    verifyTurnstile: (...args: Parameters<typeof real.verifyTurnstile>) =>
+      mockVerifyTurnstile(...args),
+  };
+});
+
+const TOKEN = "test-turnstile-token";
+
+// Adds a Turnstile token unless the body already sets the key (even to undefined).
+function makeRequest(body: Record<string, unknown>) {
+  const withToken = "turnstileToken" in body ? body : { ...body, turnstileToken: TOKEN };
   return new Request("http://localhost/api/auth/signup", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json", "x-forwarded-for": "203.0.113.9, 10.0.0.1" },
+    body: JSON.stringify(withToken),
   });
 }
+
+async function userExists(email: string): Promise<boolean> {
+  const admin = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { autoRefreshToken: false, persistSession: false } }
+  );
+  // Page through everyone: the local DB accumulates test users across runs.
+  const perPage = 1000;
+  for (let page = 1; ; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+    if (error) throw error;
+    if (data.users.some((u) => u.email === email)) return true;
+    if (data.users.length < perPage) return false;
+  }
+}
+
+beforeEach(() => {
+  mockVerifyTurnstile.mockReset();
+  mockVerifyTurnstile.mockResolvedValue({ ok: true });
+});
 
 type RouteModule = typeof import("@/app/api/auth/signup/route");
 
@@ -36,6 +75,47 @@ describe("POST /api/auth/signup (enabled mode)", () => {
       SIGNUP_CODE_REQUIRED: "true",
       SIGNUP_CODE,
     }));
+  });
+
+  it("verifies the token with the signup action and client IP", async () => {
+    await POST(makeRequest({ email: "verify-args@example.com", name: "X", code: "wrong" }));
+    expect(mockVerifyTurnstile).toHaveBeenCalledWith(
+      TOKEN,
+      expect.objectContaining({ expectedAction: "signup", remoteIp: "203.0.113.9" })
+    );
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["empty", ""],
+    ["non-string", 12345],
+    ["oversized", "x".repeat(2049)],
+  ])("rejects a %s Turnstile token with 400 and creates no user", async (_label, token) => {
+    const email = `no-token-${Date.now()}-${Math.random()}@example.com`;
+    const res = await POST(
+      makeRequest({ email, name: "X", code: SIGNUP_CODE, turnstileToken: token })
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/bot check/i);
+    expect(mockVerifyTurnstile).not.toHaveBeenCalled();
+    expect(await userExists(email)).toBe(false);
+  });
+
+  it("rejects a token that fails verification with 403 and creates no user", async () => {
+    mockVerifyTurnstile.mockResolvedValue({ ok: false, reason: "token rejected" });
+    const email = `bad-token-${Date.now()}@example.com`;
+    const res = await POST(makeRequest({ email, name: "X", code: SIGNUP_CODE }));
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toMatch(/bot check/i);
+    expect(await userExists(email)).toBe(false);
+  });
+
+  it("checks the bot token before the signup code (bad token + bad code -> 403)", async () => {
+    mockVerifyTurnstile.mockResolvedValue({ ok: false, reason: "token rejected" });
+    const res = await POST(
+      makeRequest({ email: "order-test@example.com", name: "X", code: "wrong" })
+    );
+    expect(res.status).toBe(403);
   });
 
   it("rejects requests with a bad signup code", async () => {
@@ -153,5 +233,13 @@ describe("POST /api/auth/signup (disabled mode)", () => {
   it("rejects requests missing email", async () => {
     const res = await POST(makeRequest({ name: "X" }));
     expect(res.status).toBe(400);
+  });
+
+  it("rejects a token that fails verification with 403", async () => {
+    mockVerifyTurnstile.mockResolvedValue({ ok: false, reason: "token rejected" });
+    const email = `open-bad-token-${Date.now()}@example.com`;
+    const res = await POST(makeRequest({ email, name: "X" }));
+    expect(res.status).toBe(403);
+    expect(await userExists(email)).toBe(false);
   });
 });

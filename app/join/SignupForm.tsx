@@ -1,14 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { VerifyOtpForm } from "@/app/_components/VerifyOtpForm";
+import {
+  TurnstileWidget,
+  type TurnstileWidgetHandle,
+} from "@/app/_components/TurnstileWidget";
 
 interface SignupFormProps {
   initialCode: string;
   signupCodeRequired: boolean;
+  turnstileSiteKey: string;
 }
 
-export function SignupForm({ initialCode, signupCodeRequired }: SignupFormProps) {
+export function SignupForm({
+  initialCode,
+  signupCodeRequired,
+  turnstileSiteKey,
+}: SignupFormProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -16,9 +25,29 @@ export function SignupForm({ initialCode, signupCodeRequired }: SignupFormProps)
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [botError, setBotError] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
+
+  function onTurnstileToken(token: string | null) {
+    setTurnstileToken(token);
+    // Turnstile retries on its own; a fresh token clears any earlier load error.
+    if (token) setBotError(null);
+  }
+
+  function onTurnstileError() {
+    setBotError("Bot check couldn't load. Refresh and try again.");
+  }
+
+  // Tokens are single-use, so any failed submit needs a fresh one.
+  function resetBotCheck() {
+    setTurnstileToken(null);
+    if (!turnstileRef.current?.reset()) onTurnstileError();
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!turnstileToken) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -28,7 +57,8 @@ export function SignupForm({ initialCode, signupCodeRequired }: SignupFormProps)
         email: string;
         code?: string;
         phone?: string;
-      } = { name, email };
+        turnstileToken: string;
+      } = { name, email, turnstileToken };
       if (signupCodeRequired) payload.code = code;
       if (trimmedPhone.length > 0) payload.phone = trimmedPhone;
       const res = await fetch("/api/auth/signup", {
@@ -39,9 +69,14 @@ export function SignupForm({ initialCode, signupCodeRequired }: SignupFormProps)
       const data = await res.json();
       if (!res.ok) {
         setError(data.error ?? "Signup failed");
+        resetBotCheck();
       } else {
         setSent(true);
       }
+    } catch (err) {
+      console.error("Signup request failed:", err);
+      setError("Signup failed. Please try again.");
+      resetBotCheck();
     } finally {
       setSubmitting(false);
     }
@@ -116,6 +151,18 @@ export function SignupForm({ initialCode, signupCodeRequired }: SignupFormProps)
           />
         </label>
       )}
+      <TurnstileWidget
+        ref={turnstileRef}
+        siteKey={turnstileSiteKey}
+        action="signup"
+        onToken={onTurnstileToken}
+        onError={onTurnstileError}
+      />
+      {botError && (
+        <p role="alert" className="text-sm text-red-600">
+          {botError}
+        </p>
+      )}
       {error && (
         <p id="signup-error" role="alert" className="text-sm text-red-600">
           {error}
@@ -123,10 +170,10 @@ export function SignupForm({ initialCode, signupCodeRequired }: SignupFormProps)
       )}
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || !turnstileToken}
         className="rounded-md bg-indigo-600 text-white px-4 py-2 font-semibold disabled:opacity-50 hover:bg-indigo-700"
       >
-        {submitting ? "Signing up..." : "Sign up"}
+        {submitting ? "Signing up..." : turnstileToken ? "Sign up" : "Verifying..."}
       </button>
     </form>
   );

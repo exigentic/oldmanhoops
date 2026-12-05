@@ -30,6 +30,7 @@ export default async function JoinPage({
         <SignupForm
           initialCode={code ?? ""}
           signupCodeRequired={signupCodeRequired}
+          turnstileSiteKey={env.TURNSTILE_SITE_KEY}
         />
       </div>
     </main>

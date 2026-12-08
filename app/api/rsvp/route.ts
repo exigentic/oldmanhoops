@@ -89,6 +89,13 @@ export async function POST(request: Request): Promise<Response> {
   return NextResponse.json({ ok: true });
 }
 
+// Mail security scanners probe email links with HEAD. Without this export,
+// Next.js answers HEAD by running GET, which records the RSVP and mints a
+// session. HEAD must stay side-effect free: no token check, no DB, no cookies.
+export function HEAD(): Response {
+  return new Response(null, { status: 204 });
+}
+
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const token = url.searchParams.get("token");

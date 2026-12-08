@@ -120,3 +120,98 @@ test("clicking the peek link logs the user in without recording an RSVP", async 
     await admin.auth.admin.deleteUser(userId);
   }
 });
+
+test("HEAD on email links (mail scanner probe) records no RSVP and sets no session", async ({
+  request,
+}) => {
+  const admin = adminClient();
+  const email = `e2e-head-${Date.now()}@example.com`;
+
+  const { data: created, error: createErr } = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    user_metadata: { name: "E2E Head" },
+  });
+  if (createErr) throw createErr;
+  const userId = created.user!.id;
+
+  try {
+    const { data: game, error: gameErr } = await admin
+      .from("games")
+      .select("id")
+      .eq("game_date", todayInAppTz())
+      .single();
+    if (gameErr) throw gameErr;
+
+    const secret = process.env.HMAC_SECRET!;
+    const expiresAt = Date.now() + 8 * 60 * 60 * 1000;
+    const rsvpToken = signToken(
+      { purpose: "rsvp", player_id: userId, game_id: game.id, status: "in", expires_at: expiresAt },
+      secret
+    );
+    const peekToken = signToken(
+      { purpose: "login", player_id: userId, expires_at: expiresAt },
+      secret
+    );
+
+    const rsvpRes = await request.head(
+      `/api/rsvp?token=${encodeURIComponent(rsvpToken)}&status=in&player_id=${userId}&game_id=${game.id}`,
+      { maxRedirects: 0 }
+    );
+    expect(rsvpRes.status()).toBe(204);
+    expect(rsvpRes.headers()["set-cookie"]).toBeUndefined();
+
+    const peekRes = await request.head(
+      `/api/auth/peek?token=${encodeURIComponent(peekToken)}`,
+      { maxRedirects: 0 }
+    );
+    expect(peekRes.status()).toBe(204);
+    expect(peekRes.headers()["set-cookie"]).toBeUndefined();
+
+    const { data: rsvps, error: rsvpErr } = await admin
+      .from("rsvps")
+      .select("id")
+      .eq("player_id", userId);
+    if (rsvpErr) throw rsvpErr;
+    expect(rsvps ?? []).toHaveLength(0);
+  } finally {
+    await admin.auth.admin.deleteUser(userId);
+  }
+});
+
+test("HEAD on the magic-link confirm URL does not consume the single-use token", async ({
+  request,
+}) => {
+  const admin = adminClient();
+  const email = `e2e-confirm-head-${Date.now()}@example.com`;
+
+  const { data: created, error: createErr } = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    user_metadata: { name: "E2E Confirm Head" },
+  });
+  if (createErr) throw createErr;
+  const userId = created.user!.id;
+
+  try {
+    const { data: link, error: linkErr } = await admin.auth.admin.generateLink({
+      type: "magiclink",
+      email,
+    });
+    if (linkErr) throw linkErr;
+    const confirmUrl =
+      `/auth/confirm?token_hash=${encodeURIComponent(link.properties.hashed_token)}` +
+      `&type=magiclink`;
+
+    const headRes = await request.head(confirmUrl, { maxRedirects: 0 });
+    expect(headRes.status()).toBe(204);
+    expect(headRes.headers()["set-cookie"]).toBeUndefined();
+
+    // The real click afterwards must still verify the token.
+    const getRes = await request.get(confirmUrl, { maxRedirects: 0 });
+    expect(getRes.status()).toBe(307);
+    expect(getRes.headers()["location"]).not.toContain("error=invalid-link");
+  } finally {
+    await admin.auth.admin.deleteUser(userId);
+  }
+});

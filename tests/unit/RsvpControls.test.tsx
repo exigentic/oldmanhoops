@@ -22,6 +22,13 @@ describe("RsvpControls", () => {
     expect(screen.getAllByRole("button")).toHaveLength(5); // 3 cards + 2 guest steppers
   });
 
+  it("explains In and Maybe below the cards", () => {
+    render(<RsvpControls counts={ZERO_COUNTS} current={null} viewDate="2026-04-30" />);
+    expect(screen.getByRole("group", { name: /your rsvp status/i })).toHaveAccessibleDescription(
+      "In = I'll play if we get enough. Maybe = Don't know yet if I can make it."
+    );
+  });
+
   it("marks the current status card as pressed", () => {
     render(<RsvpControls counts={ZERO_COUNTS} current={{ status: "in", guests: 0, note: null }} viewDate="2026-04-30" />);
     const inCard = screen.getByLabelText(/in count/i).closest("button");

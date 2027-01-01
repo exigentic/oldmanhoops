@@ -69,6 +69,13 @@ describe("buildReminderEmail", () => {
     }
   });
 
+  it("explains what each choice means", () => {
+    const { html } = buildReminderEmail(baseInput);
+    expect(html).toContain("I&#39;ll play if we get enough");
+    expect(html).toContain("Don&#39;t know yet if I can make it");
+    expect(html).toContain("Can&#39;t make it");
+  });
+
   it("embeds a passive login link to /api/auth/peek with a valid login token", () => {
     const email = buildReminderEmail(baseInput);
     expect(email.html).toContain("Just see who's playing");

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { RSVP_HINTS } from "@/lib/rsvp-copy";
 import type { CurrentRsvp, RsvpStatus } from "@/lib/scoreboard";
 import { CountCards } from "./CountCards";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -106,13 +107,21 @@ export function RsvpControls({
 
   return (
     <section className="flex flex-col gap-4 w-full">
-      <div role="group" aria-label="Your RSVP status">
+      <div role="group" aria-label="Your RSVP status" aria-describedby="rsvp-status-hint">
         <CountCards
           counts={counts}
           selected={status}
           onSelect={selectStatus}
           disabled={submitting}
         />
+        <p id="rsvp-status-hint" className="mt-2 text-center text-sm text-neutral-600">
+          <span className="inline-block">
+            <strong>In</strong> = {RSVP_HINTS.in}.
+          </span>{" "}
+          <span className="inline-block">
+            <strong>Maybe</strong> = {RSVP_HINTS.maybe}.
+          </span>
+        </p>
       </div>
       <div className="flex items-center justify-between">
         <span className="text-sm text-neutral-600">Guests?</span>

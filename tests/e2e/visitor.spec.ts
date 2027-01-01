@@ -14,7 +14,7 @@ test("visitor sees count cards but no roster names", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /^Maybe$/, level: 2 })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /^Out$/, level: 2 })).toHaveCount(0);
 
-  // Sign Up button + "Already a member?" link visible
+  // "Sign Up to Play" and "Log in" links visible
   await expect(page.getByRole("link", { name: /Sign Up to Play/i })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Already a member\? Log in/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Log in$/i })).toBeVisible();
 });

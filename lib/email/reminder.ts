@@ -1,5 +1,6 @@
 import { signToken, type RsvpStatus } from "@/lib/hmac";
 import { formatLocalTime } from "@/lib/date";
+import { RSVP_HINTS } from "@/lib/rsvp-copy";
 
 const EIGHT_HOURS_MS = 8 * 60 * 60 * 1000;
 const STATUSES: RsvpStatus[] = ["in", "out", "maybe"];
@@ -55,28 +56,31 @@ function buildPeekLink(base: string, token: string): string {
   return u.toString();
 }
 
-function button(href: string, label: string, bg: string): string {
+function choice(href: string, label: string, bg: string, hint: string): string {
   return `
-    <a href="${href}"
-       style="display:inline-block;padding:12px 24px;margin:4px;
-              border-radius:8px;background:${bg};color:#fff;
-              font-weight:600;text-decoration:none;font-family:system-ui,sans-serif;">
-      ${escapeHtml(label)}
-    </a>`;
+    <div style="margin:0 0 16px;">
+      <a href="${href}"
+         style="display:block;padding:12px 24px;
+                border-radius:8px;background:${bg};color:#fff;
+                font-weight:600;text-decoration:none;font-family:system-ui,sans-serif;">
+        ${escapeHtml(label)}
+      </a>
+      <div style="margin:4px 0 0;font-size:14px;color:#555;">${escapeHtml(hint)}</div>
+    </div>`;
 }
 
 export function buildReminderEmail(input: ReminderInput): Email {
   const now = input.now ?? Date.now();
   const expires = now + EIGHT_HOURS_MS;
 
-  const buttons = STATUSES.map((status) => {
+  const choices = STATUSES.map((status) => {
     const token = signToken(
       { purpose: "rsvp", player_id: input.playerId, game_id: input.gameId, status, expires_at: expires },
       input.hmacSecret
     );
     const href = buildLink(input.baseUrl, input.playerId, input.gameId, status, token);
     const { label, bg } = LABELS[status];
-    return button(href, label, bg);
+    return choice(href, label, bg, RSVP_HINTS[status]);
   }).join("\n");
 
   const peekToken = signToken(
@@ -101,7 +105,7 @@ export function buildReminderEmail(input: ReminderInput): Email {
       <p style="margin:0 0 16px;">${greeting}</p>
       <p style="margin:0 0 20px;">Are you playing today?</p>
       <div style="text-align:center;">
-        ${buttons}
+        ${choices}
       </div>
       <p style="margin:16px 0 0;text-align:center;">
         <a href="${peekUrl}"

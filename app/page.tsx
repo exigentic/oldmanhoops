@@ -6,6 +6,7 @@ import { formatGameDate, getToday } from "@/lib/date";
 import { getScoreboard } from "@/lib/scoreboard";
 import { isCurrentUserAdmin } from "@/lib/auth/admin";
 import { Scoreboard } from "@/app/_components/Scoreboard";
+import { SupportBanner } from "@/app/_components/SupportBanner";
 import { getSiteOrigin } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
@@ -65,6 +66,7 @@ export default async function Home({
 
   return (
     <main className="min-h-screen flex flex-col items-center bg-stone-300 text-neutral-900 p-6 pt-8 gap-6">
+      {user && <SupportBanner />}
       <header className="flex items-center gap-4">
         <Image src="/omh.svg" alt="" width={56} height={56} />
         <div className="flex flex-col leading-tight">

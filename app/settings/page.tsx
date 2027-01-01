@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { SupportBanner } from "@/app/_components/SupportBanner";
 import { SettingsForm } from "./SettingsForm";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export default async function SettingsPage() {
 
   return (
     <main className="min-h-screen flex flex-col items-center bg-stone-300 text-neutral-900 p-6 pt-8 gap-6">
+      <SupportBanner />
       <header className="flex items-center gap-4">
         <Image src="/omh.svg" alt="" width={56} height={56} />
         <div className="flex flex-col leading-tight">

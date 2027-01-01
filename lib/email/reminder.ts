@@ -1,6 +1,7 @@
 import { signToken, type RsvpStatus } from "@/lib/hmac";
 import { formatLocalTime } from "@/lib/date";
 import { RSVP_HINTS } from "@/lib/rsvp-copy";
+import { SUPPORT_EMOJI, SUPPORT_TEXT, SUPPORT_URL } from "@/lib/support";
 
 const EIGHT_HOURS_MS = 8 * 60 * 60 * 1000;
 const STATUSES: RsvpStatus[] = ["in", "out", "maybe"];
@@ -115,6 +116,10 @@ export function buildReminderEmail(input: ReminderInput): Email {
       </p>
       <p style="margin:24px 0 0;font-size:12px;color:#888;">
         Links expire at ${escapeHtml(formatLocalTime(expires))}. Manage preferences at ${safeBase}/settings.
+      </p>
+      <p style="margin:8px 0 0;font-size:12px;color:#888;">
+        <span aria-hidden="true">${SUPPORT_EMOJI}</span>
+        <a href="${SUPPORT_URL}" style="color:#888;text-decoration:underline;">${escapeHtml(SUPPORT_TEXT)}</a>
       </p>
     </div>
   </body>

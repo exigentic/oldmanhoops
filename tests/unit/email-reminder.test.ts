@@ -98,6 +98,15 @@ describe("buildReminderEmail", () => {
     }
   });
 
+  it("ends with a single Ko-fi link, after the RSVP and peek links", () => {
+    const { html } = buildReminderEmail(baseInput);
+    const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    expect(hrefs.filter((h) => h.includes("ko-fi.com"))).toEqual(["https://ko-fi.com/oldmanhoops"]);
+    expect(hrefs.at(-1)).toBe("https://ko-fi.com/oldmanhoops");
+    expect(html).toContain("Help keep Old Man Hoops running");
+    expect(html).toContain("💵");
+  });
+
   it("greets the player by name", () => {
     const email = buildReminderEmail(baseInput);
     expect(email.html).toContain("Jordan");

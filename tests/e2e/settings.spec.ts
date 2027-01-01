@@ -67,3 +67,15 @@ test("member adds, persists, and clears a phone number", async ({
   await page.reload();
   await expect(page.getByLabel(/^Phone$/i)).toHaveValue("");
 });
+
+test("signed-in member sees the Ko-fi banner on home and settings", async ({
+  page,
+  authedUser: _authedUser,
+}) => {
+  for (const path of ["/", "/settings"]) {
+    await page.goto(path);
+    await expect(
+      page.getByRole("link", { name: "Help keep Old Man Hoops running" })
+    ).toHaveAttribute("href", "https://ko-fi.com/oldmanhoops");
+  }
+});

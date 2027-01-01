@@ -17,4 +17,7 @@ test("visitor sees count cards but no roster names", async ({ page }) => {
   // "Sign Up to Play" and "Log in" links visible
   await expect(page.getByRole("link", { name: /Sign Up to Play/i })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Log in$/i })).toBeVisible();
+
+  // The Ko-fi banner is for signed-in players only
+  await expect(page.locator('a[href*="ko-fi.com"]')).toHaveCount(0);
 });
